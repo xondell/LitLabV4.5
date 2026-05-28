@@ -1,11 +1,6 @@
 'use client';
 
-import { SessionProvider } from 'next-auth/react';
-
 export default function Providers({ children }: { children: React.ReactNode }) {
-  return (
-    <SessionProvider basePath="/litlab/api/auth">
-      {children}
-    </SessionProvider>
-  );
+  // SessionProvider removed - Supabase auth is handled via onAuthStateChange and server components
+  return <>{children}</>;
 }

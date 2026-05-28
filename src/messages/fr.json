@@ -102,5 +102,16 @@
     "switchToSignUp": "Pas de compte? Inscrivez-vous",
     "switchToSignIn": "Déjà un compte? Connectez-vous",
     "processing": "Traitement..."
+  },
+  "pricing": {
+    "premium_cta": "Passer Premium — 2 $/mois"
+  },
+  "limits": {
+    "book_reached": "Limite gratuite atteinte. Devenez Creator pour plus de livres.",
+    "qr_locked": "La génération de QR est une fonction Premium"
+  },
+  "auth": {
+    "status_free": "Compte gratuit Étudiant",
+    "status_premium": "Compte Premium Creator"
   }
 }

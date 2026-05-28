@@ -1,23 +1,24 @@
-# LitLab — Multimedia Literature Hub
+# LitLab V4.5 — Freemium Literature Hub
 
-LitLab is a full-stack, multi-lingual literature laboratory web application built with **Next.js**, **TypeScript**, and **Supabase**. It connects physical library books (via QR codes) to student-created multimedia content such as podcasts, games, infographics, and videos.
+LitLab is a full-stack, multi-lingual literature laboratory web application built with **Next.js 16**, **TypeScript**, **Supabase**, and **Stripe**. It connects physical library books (via QR codes) to student-created multimedia content such as podcasts, games, infographics, and videos.
 
-## 🚀 Features
+## 🚀 V4.5 Features (Freemium Rewrite)
 
+- **Subscription Model**: Integrated Stripe for handling Premium (`creator`) and Free (`student`) subscription tiers.
+- **Freemium Gates**: 
+  - Free users are limited to 1 uploaded book.
+  - Premium users get access to unlimited uploads and unblurred, high-res QR codes for physical books.
 - **Bold Brutalist UI**: High-contrast Lime Green (#C1FF00) and Black (#000000) design.
-- **Universal Content Form**: A smart form for creating new books or adding media projects to existing ones.
-- **Multi-lingual Support**: Full internationalization (i18n) for English, Russian, Romanian, and French.
-- **Global Audio Player**: Persistent playback of student podcasts across the entire site.
-- **Interactive Theater**: Media gallery with video embeds, PDFs, and character maps.
-- **Robust Auth**: Protected routes for content creators.
+- **Multi-lingual Support**: Full internationalization (i18n) via `next-intl` for English, Russian, Romanian, and French.
+- **Robust Auth & Storage**: Supabase handles all authentication, Row Level Security, and multimedia file storage.
 
 ## 🛠 Tech Stack
 
 - **Framework**: Next.js 16 (App Router)
 - **Styling**: Tailwind CSS v4
-- **Database/Auth**: Supabase (PostgreSQL)
-- **State Management**: Zustand
-- **Components**: Framer Motion, Lucide Icons
+- **Database/Auth/Storage**: Supabase (PostgreSQL)
+- **Payments**: Stripe
+- **Internationalization**: next-intl
 
 ## 📦 Getting Started
 
@@ -25,15 +26,25 @@ LitLab is a full-stack, multi-lingual literature laboratory web application buil
 2. Install dependencies: `npm install`
 3. Set up your `.env.local`:
    ```env
+   # Supabase Configuration
    NEXT_PUBLIC_SUPABASE_URL=your-project-url
    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+   SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+
+   # Stripe Configuration
+   STRIPE_SECRET_KEY=your-stripe-secret-key
+   STRIPE_WEBHOOK_SECRET=your-stripe-webhook-secret
+   STRIPE_PREMIUM_PRICE_ID=your-stripe-price-id
+
+   # Site URL
+   NEXT_PUBLIC_SITE_URL=http://localhost:3000
    ```
 4. Run the development server: `npm run dev`
 
-## 🧪 Database Setup
+## 🧪 Database & Supabase Setup
 
-Run the SQL scripts located in `supabase/schema_v2.sql` in your Supabase SQL Editor.
-Create two storage buckets: `covers` and `lab-materials` (both **Public**).
+1. **SQL Migration**: Run the SQL script located in `supabase/migrations/001_freemium.sql` in your Supabase SQL Editor. This sets up the schema, functions, triggers, and Row Level Security.
+2. **Storage Buckets**: In your Supabase Storage dashboard, create two buckets: `covers` and `lab-materials`. Set both to **Public**.
 
 ---
 Created with ❤️ for students and literature lovers.

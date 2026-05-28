@@ -102,5 +102,16 @@
     "switchToSignUp": "Нет аккаунта? Зарегистрируйтесь",
     "switchToSignIn": "Уже есть аккаунт? Войдите",
     "processing": "Обработка..."
+  },
+  "pricing": {
+    "premium_cta": "Перейти на Premium — $2/мес"
+  },
+  "limits": {
+    "book_reached": "Бесплатный лимит исчерпан. Станьте Creator для добавления книг.",
+    "qr_locked": "Генерация QR-кода — это Premium функция"
+  },
+  "auth": {
+    "status_free": "Бесплатный аккаунт Студента",
+    "status_premium": "Premium аккаунт Creator"
   }
 }

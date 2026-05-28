@@ -102,5 +102,16 @@
     "switchToSignUp": "Nu ai cont? Înregistrează-te",
     "switchToSignIn": "Ai deja cont? Conectează-te",
     "processing": "Se procesează..."
+  },
+  "pricing": {
+    "premium_cta": "Treci la Premium — $2/lună"
+  },
+  "limits": {
+    "book_reached": "Limita gratuită atinsă. Devino Creator pentru mai multe cărți.",
+    "qr_locked": "Generarea codului QR este o funcție Premium"
+  },
+  "auth": {
+    "status_free": "Cont gratuit Student",
+    "status_premium": "Cont Premium Creator"
   }
 }

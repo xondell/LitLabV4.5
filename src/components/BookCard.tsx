@@ -35,7 +35,7 @@ export default function BookCard({ book }: BookCardProps) {
         <p className="text-xs text-gray-400 mt-0.5">{book.publishedYear}</p>
         {book.userName && (
           <div className="mt-4 pt-3 border-t border-gray-100">
-            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Added by {book.userName}</p>
+            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Adăugat de {book.userName}</p>
           </div>
         )}
       </div>
