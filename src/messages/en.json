@@ -108,7 +108,7 @@
   },
   "limits": {
     "book_reached": "Free limit reached. Become a Creator for more books.",
-    "qr_locked": "QR generation is a Premium feature"
+    "qr_locked": "High-resolution QR export is a Premium feature"
   },
   "auth": {
     "status_free": "Free Student Account",

@@ -108,7 +108,7 @@
   },
   "limits": {
     "book_reached": "Limita gratuită atinsă. Devino Creator pentru mai multe cărți.",
-    "qr_locked": "Generarea codului QR este o funcție Premium"
+    "qr_locked": "Exportul QR la rezoluție înaltă este disponibil în Premium"
   },
   "auth": {
     "status_free": "Cont gratuit Student",

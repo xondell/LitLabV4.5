@@ -2,12 +2,12 @@ import { NextResponse } from 'next/server';
 import { getBookById } from '@/lib/actions';
 import { addCorsHeaders } from '@/lib/cors';
 
-export async function OPTIONS(request: Request) {
-  return addCorsHeaders(NextResponse.json({}));
+export async function OPTIONS() {
+  return addCorsHeaders(new NextResponse(null, { status: 204 }));
 }
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -17,8 +17,10 @@ export async function GET(
       return addCorsHeaders(NextResponse.json({ error: 'Book not found' }, { status: 404 }));
     }
     return addCorsHeaders(NextResponse.json({ book }));
-  } catch (error: any) {
-    return addCorsHeaders(NextResponse.json({ error: error.message }, { status: 500 }));
+  } catch (error: unknown) {
+    console.error('Mobile book API failed:', error);
+    return addCorsHeaders(
+      NextResponse.json({ error: 'Unable to load book' }, { status: 500 }),
+    );
   }
 }
-

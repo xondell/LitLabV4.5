@@ -3,9 +3,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import { addBook, getUserBooks, deleteBook, UserBook } from '@/lib/actions';
 import SignOutButton from '@/components/SignOutButton';
-import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { Link } from '@/i18n/routing';
+import { useLocale, useTranslations } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
+import type { User } from '@supabase/supabase-js';
+import type { Database } from '@/types/database';
+import Image from 'next/image';
+
+type Profile = Pick<
+  Database['public']['Tables']['profiles']['Row'],
+  'display_name' | 'role' | 'subscribed'
+>;
 
 const MEDIA_TYPES = [
   { value: 'podcast', label: 'Podcast', icon: '🎧' },
@@ -16,11 +24,12 @@ const MEDIA_TYPES = [
 
 export default function DashboardPage() {
   const t = useTranslations();
+  const locale = useLocale();
   const [activeTab, setActiveTab] = useState<'my-books' | 'add-book'>('my-books');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
-  const [user, setUser] = useState<any>(null);
-  const [profile, setProfile] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
 
   const [characters, setCharacters] = useState<{name:string, role:string, description:string}[]>([]);
   const [mediaItems, setMediaItems] = useState<{type:string, title:string, author:string, url:string, duration:string}[]>([]);
@@ -36,15 +45,18 @@ export default function DashboardPage() {
       const { data: { user } } = await supabase.auth.getUser();
       setUser(user);
       if (user) {
-        const { data: prof } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('display_name, role, subscribed')
+          .eq('id', user.id)
+          .single();
         setProfile(prof);
       }
     }
     getSession();
-  }, []);
+  }, [supabase]);
 
   const loadBooks = useCallback(async () => {
-    setBooksLoading(true);
     const result = await getUserBooks();
     if (!result.error) {
       setMyBooks(result.books);
@@ -53,13 +65,25 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    loadBooks();
-  }, [loadBooks]);
+    void getUserBooks().then((result) => {
+      if (!result.error) setMyBooks(result.books);
+      setBooksLoading(false);
+    });
+  }, []);
 
   const handleUpgrade = async () => {
-    const res = await fetch('/api/stripe/checkout', { method: 'POST' });
-    const { url } = await res.json();
-    if (url) window.location.href = url;
+    setMessage('');
+    const response = await fetch('/api/stripe/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ locale }),
+    });
+    const result = (await response.json()) as { url?: string; error?: string };
+    if (!response.ok || !result.url) {
+      setMessage(result.error ?? 'Unable to start checkout.');
+      return;
+    }
+    window.location.assign(result.url);
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -85,6 +109,7 @@ export default function DashboardPage() {
       (e.target as HTMLFormElement).reset();
       setCharacters([]);
       setMediaItems([]);
+      setBooksLoading(true);
       await loadBooks();
       setActiveTab('my-books');
       window.scrollTo(0,0);
@@ -103,21 +128,31 @@ export default function DashboardPage() {
     setDeletingId(null);
   };
 
-  const addCharacter = () => setCharacters([...characters, { name: '', role: '', description: '' }]);
+  const addCharacter = () =>
+    setCharacters((current) => [
+      ...current,
+      { name: '', role: '', description: '' },
+    ]);
   const updateCharacter = (idx: number, field: string, val: string) => {
     const newArr = [...characters];
     newArr[idx] = { ...newArr[idx], [field]: val };
     setCharacters(newArr);
   };
-  const removeCharacter = (idx: number) => setCharacters(characters.filter((_, i) => i !== idx));
+  const removeCharacter = (idx: number) =>
+    setCharacters((current) => current.filter((_, i) => i !== idx));
 
-  const addMedia = () => setMediaItems([...mediaItems, { type: 'podcast', title: '', author: '', url: '', duration: '' }]);
+  const addMedia = () =>
+    setMediaItems((current) => [
+      ...current,
+      { type: 'podcast', title: '', author: '', url: '', duration: '' },
+    ]);
   const updateMedia = (idx: number, field: string, val: string) => {
     const newArr = [...mediaItems];
     newArr[idx] = { ...newArr[idx], [field]: val };
     setMediaItems(newArr);
   };
-  const removeMedia = (idx: number) => setMediaItems(mediaItems.filter((_, i) => i !== idx));
+  const removeMedia = (idx: number) =>
+    setMediaItems((current) => current.filter((_, i) => i !== idx));
 
   const isLimitReached = profile?.role === 'student' && myBooks.length >= 1;
 
@@ -192,8 +227,14 @@ export default function DashboardPage() {
                 {myBooks.map((book) => (
                   <div key={book.id} className="bg-white border border-gray-200 rounded-2xl overflow-hidden hover:shadow-md transition-all duration-200">
                     {book.cover_url ? (
-                      <div className="aspect-[3/2] bg-gray-50 overflow-hidden">
-                        <img src={book.cover_url} alt={book.title} className="w-full h-full object-cover" />
+                      <div className="aspect-[3/2] bg-gray-50 overflow-hidden relative">
+                        <Image
+                          src={book.cover_url}
+                          alt={book.title}
+                          fill
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          className="object-cover"
+                        />
                       </div>
                     ) : (
                       <div className="aspect-[3/2] bg-gradient-to-br from-gray-100 to-gray-50 flex items-center justify-center">
@@ -209,7 +250,7 @@ export default function DashboardPage() {
                         </span>
                       </div>
                       <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
-                        <Link href={`/${profile?.role === 'creator' ? 'ro' : 'ro'}/book/${book.id}`} className="text-xs font-bold text-black hover:underline">View Book</Link>
+                        <Link href={`/book/${book.id}`} className="text-xs font-bold text-black hover:underline">View Book</Link>
                         <button onClick={() => handleDelete(book.id)} disabled={deletingId === book.id} className="text-xs font-bold text-red-400 hover:text-red-600 transition-colors">
                           {deletingId === book.id ? 'Deleting...' : 'Delete'}
                         </button>

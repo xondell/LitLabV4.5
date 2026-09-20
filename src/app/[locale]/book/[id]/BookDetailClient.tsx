@@ -5,29 +5,36 @@ import { QRCode } from 'react-qrcode-logo';
 import { PublicBook } from '@/lib/actions';
 import { useTranslations } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
-import Link from 'next/link';
+import { Link } from '@/i18n/routing';
+import type { Database } from '@/types/database';
+import Image from 'next/image';
+
+type Profile = Pick<Database['public']['Tables']['profiles']['Row'], 'role'>;
 
 interface BookDetailClientProps {
   book: PublicBook;
+  pageUrl: string;
 }
 
-export default function BookDetailClient({ book }: BookDetailClientProps) {
+export default function BookDetailClient({ book, pageUrl }: BookDetailClientProps) {
   const t = useTranslations();
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const supabase = createClient();
 
   useEffect(() => {
     async function getProfile() {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { data: prof } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
         setProfile(prof);
       }
     }
     getProfile();
-  }, []);
-
-  const pageUrl = typeof window !== 'undefined' ? window.location.href : `${process.env.NEXT_PUBLIC_SITE_URL}/ro/book/${book.id}`;
+  }, [supabase]);
 
   const mediaByType = {
     podcast: book.media?.filter((m) => m.type === 'podcast') || [],
@@ -47,7 +54,14 @@ export default function BookDetailClient({ book }: BookDetailClientProps) {
           <div className="lg:col-span-1 space-y-6">
             <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden aspect-[3/4] flex items-center justify-center relative">
               {book.coverUrl ? (
-                <img src={book.coverUrl} alt="Cover" className="w-full h-full object-cover" />
+                <Image
+                  src={book.coverUrl}
+                  alt={`Cover for ${book.title}`}
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 33vw"
+                  className="object-cover"
+                  priority
+                />
               ) : (
                 <div className="text-center p-6">
                   <div className="text-8xl mb-4">📖</div>
@@ -64,16 +78,14 @@ export default function BookDetailClient({ book }: BookDetailClientProps) {
             <div className="bg-white border border-gray-200 rounded-2xl p-6 text-center relative overflow-hidden">
                <h3 className="font-black text-sm uppercase tracking-wider text-black/60 mb-4">{t('book.scanQR')}</h3>
                
-               <div className={`relative inline-block rounded-xl overflow-hidden ${!isPremium ? 'filter blur-md grayscale' : ''}`}>
-                 <QRCode value={pageUrl} size={180} bgColor="#ffffff" fgColor="#000000" qrStyle="dots" eyeRadius={8} />
-                 {!isPremium && <div className="absolute inset-0 bg-white/20"></div>}
+               <div className="relative inline-block rounded-xl overflow-hidden">
+                 <QRCode value={pageUrl} size={isPremium ? 180 : 140} bgColor="#ffffff" fgColor="#000000" qrStyle="dots" eyeRadius={8} />
                </div>
 
                {!isPremium && (
-                 <div className="absolute inset-0 flex flex-col items-center justify-center p-4 bg-white/40 backdrop-blur-sm">
-                    <span className="text-2xl mb-2">🔒</span>
+                 <div className="mt-4">
                     <p className="text-[10px] font-black uppercase text-black mb-3">{t('limits.qr_locked')}</p>
-                    <Link href="/ro/dashboard" className="bg-[#C1FF00] border border-black text-[10px] font-black px-3 py-1.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:shadow-none active:translate-x-[1px] active:translate-y-[1px] transition-all">
+                    <Link href="/dashboard" className="inline-block bg-[#C1FF00] border border-black text-[10px] font-black px-3 py-1.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:shadow-none active:translate-x-[1px] active:translate-y-[1px] transition-all">
                         {t('pricing.premium_cta')}
                     </Link>
                  </div>
@@ -118,9 +130,15 @@ export default function BookDetailClient({ book }: BookDetailClientProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {book.characters.map((char) => (
                     <div key={char.id} className="bg-white border border-gray-200 rounded-xl p-4 flex gap-4 hover:shadow-md transition-shadow">
-                      <div className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 overflow-hidden">
+                      <div className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 overflow-hidden relative">
                         {char.avatarUrl ? (
-                          <img src={char.avatarUrl} alt={char.name} className="w-full h-full object-cover" />
+                          <Image
+                            src={char.avatarUrl}
+                            alt={char.name}
+                            fill
+                            sizes="48px"
+                            className="object-cover"
+                          />
                         ) : (
                           <div className="w-full h-full bg-black text-white font-black text-xl flex items-center justify-center">
                             {char.name.charAt(0).toUpperCase()}
@@ -222,6 +240,8 @@ export default function BookDetailClient({ book }: BookDetailClientProps) {
                         {mediaByType.infographic.map((m) => (
                           <a key={m.id} href={m.url} target="_blank" rel="noopener noreferrer" className="bg-white border border-gray-200 rounded-xl rounded-b-none overflow-hidden block group">
                             <div className="aspect-[4/3] bg-gray-50 relative overflow-hidden border-b border-gray-100">
+                                {/* User-provided external URLs intentionally bypass the server image optimizer. */}
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img 
                                   src={m.url} 
                                   alt={m.title} 

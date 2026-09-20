@@ -23,7 +23,7 @@ export default function LanguageSelector({
     <div className={`relative ${className}`}>
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => setIsOpen((open) => !open)}
         className={`flex items-center gap-2 font-bold rounded-full border border-gray-300 transition-all duration-200 hover:bg-gray-100 ${
           compact ? 'px-3 py-1.5 text-sm' : 'px-4 py-2 text-sm'
         }`}

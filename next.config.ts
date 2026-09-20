@@ -5,6 +5,33 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     output: "standalone" as const,
+    poweredByHeader: false,
+    reactStrictMode: true,
+    images: {
+      remotePatterns: [
+        {
+          protocol: 'https' as const,
+          hostname: '*.supabase.co',
+          pathname: '/storage/v1/object/public/**',
+        },
+      ],
+    },
+    async headers() {
+      return [
+        {
+          source: '/(.*)',
+          headers: [
+            { key: 'X-Content-Type-Options', value: 'nosniff' },
+            { key: 'X-Frame-Options', value: 'DENY' },
+            { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+            {
+              key: 'Permissions-Policy',
+              value: 'camera=(), microphone=(), geolocation=()',
+            },
+          ],
+        },
+      ];
+    },
 };
  
 export default withNextIntl(nextConfig);
