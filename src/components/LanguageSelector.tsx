@@ -1,7 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { SUPPORTED_LANGUAGES } from '@/lib/mockData';
+
+const SUPPORTED_LANGUAGES = [
+  { code: 'ro', name: 'Română', flag: '🇷🇴' },
+  { code: 'en', name: 'English', flag: '🇬🇧' },
+  { code: 'ru', name: 'Русский', flag: '🇷🇺' },
+  { code: 'fr', name: 'Français', flag: '🇫🇷' },
+];
 
 interface LanguageSelectorProps {
   value: string;

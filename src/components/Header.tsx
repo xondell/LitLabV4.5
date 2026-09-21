@@ -4,12 +4,17 @@ import { useState, useEffect } from 'react';
 import { Link } from '@/i18n/routing';
 import LitLabLogo from './LitLabLogo';
 import SearchBar from './SearchBar';
+import LanguageSelector from './LanguageSelector';
 import { createClient } from '@/lib/supabase/client';
 import { User } from '@supabase/supabase-js';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { usePathname, useRouter } from '@/i18n/routing';
 
 export default function Header() {
   const t = useTranslations('header');
+  const locale = useLocale();
+  const pathname = usePathname();
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const supabase = createClient();
@@ -25,6 +30,11 @@ export default function Header() {
   }, [supabase.auth]);
 
   const isLoggedIn = !!user;
+
+  const changeLanguage = (nextLocale: string) => {
+    router.replace(pathname, { locale: nextLocale as 'ro' | 'en' | 'ru' | 'fr' });
+    setMenuOpen(false);
+  };
 
   return (
     <header className="sticky top-0 z-50 bg-white border-b border-gray-200">
@@ -51,6 +61,7 @@ export default function Header() {
             >
               {t('catalog')}
             </Link>
+            <LanguageSelector value={locale} onChange={changeLanguage} compact />
             {isLoggedIn ? (
               <Link
                 href="/dashboard"
@@ -89,6 +100,9 @@ export default function Header() {
           <div className="md:hidden pb-4 border-t border-gray-200 mt-2 pt-3">
             <div className="mb-3">
               <SearchBar />
+            </div>
+            <div className="mb-3 px-3">
+              <LanguageSelector value={locale} onChange={changeLanguage} />
             </div>
             <nav className="flex flex-col gap-2" aria-label="Mobile navigation">
               <Link
