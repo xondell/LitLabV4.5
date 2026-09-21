@@ -22,7 +22,7 @@ type InteractiveQuestRow = Database['public']['Tables']['interactive_quests']['R
 type BookQueryRow = BookRow & {
   characters: CharacterRow[] | null;
   media: MediaRow[] | null;
-  interactive_quests: InteractiveQuestRow[] | null;
+  interactive_quests: InteractiveQuestRow | InteractiveQuestRow[] | null;
 };
 
 interface BookFilters {
@@ -252,7 +252,11 @@ const mapBook = (book: BookQueryRow, locale = 'en'): PublicBook => {
       url: item.url,
       duration: item.duration,
     })),
-    interactiveQuest: mapInteractiveQuest(book.interactive_quests?.[0]),
+    interactiveQuest: mapInteractiveQuest(
+      Array.isArray(book.interactive_quests)
+        ? book.interactive_quests[0]
+        : book.interactive_quests ?? undefined,
+    ),
   };
 };
 
