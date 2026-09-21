@@ -1,8 +1,8 @@
 import { Tabs } from 'expo-router';
 import { COLORS } from '../../lib/theme';
-import { View, Text } from 'react-native';
+import { View, Text, type ColorValue } from 'react-native';
 
-const TabIcon = ({ name, color, focused }: { name: string; color: string; focused: boolean }) => (
+const TabIcon = ({ name, color, focused }: { name: string; color: ColorValue; focused: boolean }) => (
   <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: 10 }}>
     <Text style={{ fontSize: 24, opacity: focused ? 1 : 0.5, color }}>{name}</Text>
     {focused && (

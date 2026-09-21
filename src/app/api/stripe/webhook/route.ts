@@ -1,63 +1,87 @@
 import Stripe from 'stripe'
 import { getAdminClient } from '@/lib/supabase/admin'
+import { getStripeEnv } from '@/lib/env'
+
+const ACTIVE_SUBSCRIPTION_STATUSES = new Set<Stripe.Subscription.Status>([
+  'active',
+  'trialing',
+]);
 
 export async function POST(request: Request) {
-  const stripeSecret = process.env.STRIPE_SECRET_KEY;
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-  if (!stripeSecret || !webhookSecret) {
-    return new Response('Stripe keys missing', { status: 500 });
-  }
-
-  const stripe = new Stripe(stripeSecret);
+  const { secretKey, webhookSecret } = getStripeEnv();
+  const stripe = new Stripe(secretKey);
   const body = await request.text();
-  const sig = request.headers.get('stripe-signature')!;
+  const signature = request.headers.get('stripe-signature');
+  if (!signature) return new Response('Missing signature', { status: 400 });
 
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(body, sig, webhookSecret);
-  } catch (err: any) {
-    console.error('Webhook error:', err.message);
+    event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
+  } catch (error) {
+    console.error(
+      'Stripe webhook signature failed:',
+      error instanceof Error ? error.message : 'unknown',
+    );
     return new Response('Invalid signature', { status: 400 });
   }
 
   const adminClient = getAdminClient();
+  try {
+    let customerId: string | null = null;
 
-  // Log event to DB
-  await adminClient.from('stripe_events').insert({
-    event_id: event.id,
-    type: event.type,
-    data: event.data as any,
-    customer_id: (event.data.object as any).customer ?? null,
-  });
+    switch (event.type) {
+      case 'checkout.session.completed': {
+        const session = event.data.object;
+        const userId = session.client_reference_id ?? session.metadata?.user_id;
+        customerId =
+          typeof session.customer === 'string' ? session.customer : session.customer?.id ?? null;
+        if (!userId || !customerId) throw new Error('Checkout session is missing user mapping');
 
-  switch (event.type) {
-    case 'checkout.session.completed': {
-      const session = event.data.object as Stripe.Checkout.Session;
-      await adminClient.from('profiles')
-        .update({
-          stripe_customer_id: session.customer as string,
-          role: 'creator',
-          subscribed: true,
-        })
-        .eq('id', session.client_reference_id!);
-      break;
+        const { error } = await adminClient
+          .from('profiles')
+          .update({
+            stripe_customer_id: customerId,
+            role: 'creator',
+            subscribed: true,
+          })
+          .eq('id', userId)
+          .neq('role', 'admin');
+        if (error) throw error;
+        break;
+      }
+      case 'customer.subscription.updated':
+      case 'customer.subscription.deleted': {
+        const subscription = event.data.object;
+        customerId =
+          typeof subscription.customer === 'string'
+            ? subscription.customer
+            : subscription.customer.id;
+        const active =
+          event.type !== 'customer.subscription.deleted' &&
+          ACTIVE_SUBSCRIPTION_STATUSES.has(subscription.status);
+        const { error } = await adminClient
+          .from('profiles')
+          .update({ role: active ? 'creator' : 'student', subscribed: active })
+          .eq('stripe_customer_id', customerId)
+          .neq('role', 'admin');
+        if (error) throw error;
+        break;
+      }
     }
-    case 'customer.subscription.updated': {
-      const sub = event.data.object as Stripe.Subscription;
-      const active = sub.status === 'active';
-      await adminClient.from('profiles')
-        .update({ role: active ? 'creator' : 'student', subscribed: active })
-        .eq('stripe_customer_id', sub.customer as string);
-      break;
-    }
-    case 'customer.subscription.deleted': {
-      const sub = event.data.object as Stripe.Subscription;
-      await adminClient.from('profiles')
-        .update({ role: 'student', subscribed: false })
-        .eq('stripe_customer_id', sub.customer as string);
-      break;
-    }
+
+    const { error: logError } = await adminClient.from('stripe_events').insert({
+      event_id: event.id,
+      type: event.type,
+      data: JSON.parse(JSON.stringify(event.data)),
+      customer_id: customerId,
+    });
+    if (logError && logError.code !== '23505') throw logError;
+  } catch (error) {
+    console.error(
+      'Stripe webhook processing failed:',
+      error instanceof Error ? error.message : 'unknown',
+    );
+    return new Response('Webhook processing failed', { status: 500 });
   }
 
   return new Response('ok', { status: 200 });

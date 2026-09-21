@@ -1,4 +1,5 @@
-import Link from 'next/link';
+import { Link } from '@/i18n/routing';
+import Image from 'next/image';
 import { PublicBook } from '@/lib/actions';
 
 interface BookCardProps {
@@ -14,8 +15,13 @@ export default function BookCard({ book }: BookCardProps) {
       {/* Cover Image */}
       <div className="aspect-[3/4] bg-gray-50 relative overflow-hidden">
         {book.coverUrl ? (
-          // Use standard img since next/image needs host configs
-          <img src={book.coverUrl} alt="Cover" className="w-full h-full object-cover" />
+          <Image
+            src={book.coverUrl}
+            alt={`Coperta cărții ${book.title}`}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            className="object-cover"
+          />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-gray-100 to-gray-50">
             <div className="text-center p-4">

@@ -71,7 +71,7 @@ export default function Header() {
           <button
             type="button"
             className="md:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors"
-            onClick={() => setMenuOpen(!menuOpen)}
+            onClick={() => setMenuOpen((isOpen) => !isOpen)}
             aria-label="Toggle menu"
             aria-expanded={menuOpen}
           >

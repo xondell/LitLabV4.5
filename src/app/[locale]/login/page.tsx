@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { useRouter, Link } from '@/i18n/routing';
 import { createClient } from '@/lib/supabase/client';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 export default function AuthPage() {
   const t = useTranslations('login');
+  const locale = useLocale();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,14 +24,14 @@ export default function AuthPage() {
     setMessage('');
 
     if (mode === 'register') {
-      const { data, error } = await supabase.auth.signUp({
+      const { error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: {
             name: username,
           },
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: `${window.location.origin}/${locale}/auth/callback`,
         },
       });
 
@@ -41,7 +42,7 @@ export default function AuthPage() {
         setMode('login');
       }
     } else {
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });

@@ -1,17 +1,46 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { getAdminClient } from '@/lib/supabase/admin';
+import type { Database } from '@/types/database';
 
-// ----- BOOK FETCHING -----
+const DEFAULT_PAGE_SIZE = 12;
+const MAX_PAGE_SIZE = 50;
+const MAX_COVER_SIZE = 5 * 1024 * 1024;
+const MAX_MEDIA_SIZE = 25 * 1024 * 1024;
+const ALLOWED_MEDIA_TYPES = new Set([
+  'podcast',
+  'video',
+  'pdf_game',
+  'infographic',
+]);
+
+type BookRow = Database['public']['Tables']['books']['Row'];
+type CharacterRow = Database['public']['Tables']['characters']['Row'];
+type MediaRow = Database['public']['Tables']['media']['Row'];
+type BookQueryRow = BookRow & {
+  characters: CharacterRow[] | null;
+  media: MediaRow[] | null;
+};
 
 interface BookFilters {
-  lang?: string;
-  genre?: string;
-  mediaType?: string;
   search?: string;
   page?: number;
   perPage?: number;
+}
+
+interface CharacterInput {
+  name: string;
+  role: string;
+  description: string;
+}
+
+interface MediaInput {
+  type: string;
+  title: string;
+  author: string;
+  url: string;
+  duration: string;
 }
 
 export interface CharacterData {
@@ -44,138 +73,6 @@ export interface PublicBook {
   media?: MediaData[];
 }
 
-export async function getBooks(filters: BookFilters = {}): Promise<{ books: PublicBook[]; total: number; page: number; totalPages: number }> {
-  try {
-    const supabase = await createClient();
-    const page = filters.page || 1;
-    const perPage = filters.perPage || 12;
-
-    let query = supabase
-      .from('books')
-      .select('*, profiles(display_name), characters(*), media(*)', { count: 'exact' })
-      .eq('is_public', true);
-    
-    if (filters.search) {
-      query = query.or(`title.ilike.%${filters.search}%,author.ilike.%${filters.search}%`);
-    }
-
-    const { data: books, count, error } = await query
-      .order('created_at', { ascending: false })
-      .range((page - 1) * perPage, page * perPage - 1);
-
-    if (error) throw error;
-
-    const mapped = (books || []).map((b: any) => ({
-      id: b.id,
-      title: b.title,
-      author: b.author,
-      publishedYear: b.published_year,
-      coverUrl: b.cover_url,
-      description: b.desc_en, // Mapping desc_en as default description
-      plotSummary: b.plot_summary,
-      userName: b.profiles?.display_name,
-      characters: (b.characters || []).map((c: any) => ({
-        id: c.id,
-        name: c.name,
-        role: c.role,
-        description: c.description,
-        avatarUrl: c.avatar_url,
-      })),
-      media: (b.media || []).map((m: any) => ({
-        id: m.id,
-        type: m.type,
-        title: m.title,
-        author: m.author,
-        url: m.url,
-        duration: m.duration,
-      })),
-    }));
-
-    const total = count || 0;
-    return { books: mapped, total, page, totalPages: Math.ceil(total / perPage) };
-  } catch (err) {
-    console.error('getBooks error', err);
-    return { books: [], total: 0, page: 1, totalPages: 1 };
-  }
-}
-
-export async function getBookById(id: string): Promise<PublicBook | null> {
-  const supabase = await createClient();
-  const { data: b, error } = await supabase
-    .from('books')
-    .select('*, profiles(display_name), characters(*), media(*)')
-    .eq('id', id)
-    .single();
-
-  if (error || !b) return null;
-
-  return {
-    id: b.id,
-    title: b.title,
-    author: b.author,
-    publishedYear: b.published_year,
-    coverUrl: b.cover_url,
-    description: b.desc_en,
-    plotSummary: b.plot_summary,
-    userName: b.profiles?.display_name,
-    characters: (b.characters || []).map((c: any) => ({
-      id: c.id,
-      name: c.name,
-      role: c.role,
-      description: c.description,
-      avatarUrl: c.avatar_url,
-    })),
-    media: (b.media || []).map((m: any) => ({
-      id: m.id,
-      type: m.type,
-      title: m.title,
-      author: m.author,
-      url: m.url,
-      duration: m.duration,
-    })),
-  };
-}
-
-export async function getLatestBooks(limit: number = 4): Promise<PublicBook[]> {
-  const supabase = await createClient();
-  const { data: books, error } = await supabase
-    .from('books')
-    .select('*, profiles(display_name), characters(*), media(*)')
-    .eq('is_public', true)
-    .order('created_at', { ascending: false })
-    .limit(limit);
-
-  if (error || !books) return [];
-
-  return books.map((b: any) => ({
-    id: b.id,
-    title: b.title,
-    author: b.author,
-    publishedYear: b.published_year,
-    coverUrl: b.cover_url,
-    description: b.desc_en,
-    plotSummary: b.plot_summary,
-    userName: b.profiles?.display_name,
-    characters: (b.characters || []).map((c: any) => ({
-      id: c.id,
-      name: c.name,
-      role: c.role,
-      description: c.description,
-      avatarUrl: c.avatar_url,
-    })),
-    media: (b.media || []).map((m: any) => ({
-      id: m.id,
-      type: m.type,
-      title: m.title,
-      author: m.author,
-      url: m.url,
-      duration: m.duration,
-    })),
-  }));
-}
-
-// ----- DASHBOARD: USER'S BOOKS -----
-
 export interface UserBook {
   id: string;
   title: string;
@@ -187,208 +84,438 @@ export interface UserBook {
   created_at: string;
 }
 
-export async function getUserBooks(): Promise<{ books: UserBook[]; error: string | null; count: number }> {
+const cleanText = (value: FormDataEntryValue | null, maxLength: number) =>
+  typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+
+const normalizeSearch = (value: string) =>
+  value
+    .trim()
+    .slice(0, 100)
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .replace(/\s+/g, ' ');
+
+const parseArray = <T>(
+  value: FormDataEntryValue | null,
+  isValid: (item: unknown) => item is T,
+  maxItems: number,
+): T[] => {
+  if (typeof value !== 'string' || !value) return [];
+
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
-      return { books: [], error: 'Not authenticated', count: 0 };
-    }
-
-    const { data: books, count, error } = await supabase
-      .from('books')
-      .select('*', { count: 'exact' })
-      .eq('created_by', user.id)
-      .order('created_at', { ascending: false });
-
-    if (error) throw error;
-
-    const formattedBooks = (books || []).map((b: any) => ({
-      id: b.id,
-      title: b.title,
-      author: b.author,
-      published_year: b.published_year,
-      cover_url: b.cover_url,
-      desc_en: b.desc_en,
-      isPublic: b.is_public,
-      created_at: b.created_at,
-    }));
-
-    return { books: formattedBooks, error: null, count: count || 0 };
-  } catch (err) {
-    console.error('getUserBooks error:', err);
-    return { books: [], error: 'Failed to load books', count: 0 };
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed) || parsed.length > maxItems) return [];
+    return parsed.filter(isValid);
+  } catch {
+    return [];
   }
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const isCharacterInput = (value: unknown): value is CharacterInput =>
+  isRecord(value) &&
+  typeof value.name === 'string' &&
+  typeof value.role === 'string' &&
+  typeof value.description === 'string';
+
+const isMediaInput = (value: unknown): value is MediaInput =>
+  isRecord(value) &&
+  typeof value.type === 'string' &&
+  ALLOWED_MEDIA_TYPES.has(value.type) &&
+  typeof value.title === 'string' &&
+  typeof value.author === 'string' &&
+  typeof value.url === 'string' &&
+  typeof value.duration === 'string';
+
+const isSafeExternalUrl = (value: string) => {
+  if (!value) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+};
+
+const extensionForMime = (mime: string) => {
+  const extensions: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'audio/mpeg': 'mp3',
+    'audio/ogg': 'ogg',
+    'video/mp4': 'mp4',
+    'application/pdf': 'pdf',
+  };
+  return extensions[mime];
+};
+
+const storageObjectFromPublicUrl = (
+  value: string | null,
+): { bucket: 'covers' | 'lab-materials'; path: string } | null => {
+  if (!value) return null;
+  try {
+    const pathname = new URL(value).pathname;
+    const marker = '/storage/v1/object/public/';
+    const markerIndex = pathname.indexOf(marker);
+    if (markerIndex < 0) return null;
+    const [bucket, ...pathParts] = pathname.slice(markerIndex + marker.length).split('/');
+    if (bucket !== 'covers' && bucket !== 'lab-materials') return null;
+    const path = pathParts.map(decodeURIComponent).join('/');
+    return path ? { bucket, path } : null;
+  } catch {
+    return null;
+  }
+};
+
+const mapBook = (book: BookQueryRow): PublicBook => ({
+  id: book.id,
+  title: book.title,
+  author: book.author,
+  publishedYear: book.published_year,
+  coverUrl: book.cover_url,
+  description: book.desc_en,
+  plotSummary: book.plot_summary,
+  characters: (book.characters ?? []).map((character) => ({
+    id: character.id,
+    name: character.name,
+    role: character.role,
+    description: character.description,
+    avatarUrl: character.avatar_url,
+  })),
+  media: (book.media ?? []).map((item) => ({
+    id: item.id,
+    type: item.type,
+    title: item.title,
+    author: item.author,
+    url: item.url,
+    duration: item.duration,
+  })),
+});
+
+export async function getBooks(
+  filters: BookFilters = {},
+): Promise<{
+  books: PublicBook[];
+  total: number;
+  page: number;
+  totalPages: number;
+}> {
+  const supabase = await createClient();
+  const page = Math.max(1, Math.trunc(filters.page ?? 1));
+  const perPage = Math.min(
+    MAX_PAGE_SIZE,
+    Math.max(1, Math.trunc(filters.perPage ?? DEFAULT_PAGE_SIZE)),
+  );
+  const search = filters.search ? normalizeSearch(filters.search) : '';
+
+  let query = supabase
+    .from('books')
+    .select('*, characters(*), media(*)', {
+      count: 'exact',
+    })
+    .eq('is_public', true);
+
+  if (search) {
+    query = query.or(`title.ilike.%${search}%,author.ilike.%${search}%`);
+  }
+
+  const { data, count, error } = await query
+    .order('created_at', { ascending: false })
+    .range((page - 1) * perPage, page * perPage - 1);
+
+  if (error) {
+    console.error('getBooks failed:', error.code);
+    return { books: [], total: 0, page, totalPages: 0 };
+  }
+
+  const books = (data ?? []) as unknown as BookQueryRow[];
+  const total = count ?? 0;
+  return {
+    books: books.map(mapBook),
+    total,
+    page,
+    totalPages: Math.ceil(total / perPage),
+  };
 }
 
-// ----- DASHBOARD: ADD BOOK -----
+export async function getBookById(id: string): Promise<PublicBook | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('books')
+    .select('*, characters(*), media(*)')
+    .eq('id', id)
+    .single();
+
+  if (error || !data) return null;
+  return mapBook(data as unknown as BookQueryRow);
+}
+
+export async function getLatestBooks(limit = 4): Promise<PublicBook[]> {
+  const safeLimit = Math.min(20, Math.max(1, Math.trunc(limit)));
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('books')
+    .select('*, characters(*), media(*)')
+    .eq('is_public', true)
+    .order('created_at', { ascending: false })
+    .limit(safeLimit);
+
+  if (error || !data) return [];
+  return (data as unknown as BookQueryRow[]).map(mapBook);
+}
+
+export async function getUserBooks(): Promise<{
+  books: UserBook[];
+  error: string | null;
+  count: number;
+}> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { books: [], error: 'Not authenticated', count: 0 };
+
+  const { data, count, error } = await supabase
+    .from('books')
+    .select('*', { count: 'exact' })
+    .eq('created_by', user.id)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('getUserBooks failed:', error.code);
+    return { books: [], error: 'Failed to load books', count: 0 };
+  }
+
+  const books = (data ?? []).map((book) => ({
+    id: book.id,
+    title: book.title,
+    author: book.author,
+    published_year: book.published_year,
+    cover_url: book.cover_url,
+    desc_en: book.desc_en,
+    isPublic: book.is_public,
+    created_at: book.created_at,
+  }));
+
+  return { books, error: null, count: count ?? 0 };
+}
 
 export async function addBook(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, message: 'You must be logged in to add a book.' };
+  }
+
+  const title = cleanText(formData.get('title'), 200);
+  const author = cleanText(formData.get('author'), 200);
+  const description = cleanText(formData.get('description_en'), 2_000);
+  const plotSummary = cleanText(formData.get('plotSummary'), 10_000) || null;
+  const yearValue = cleanText(formData.get('published_year'), 4);
+  const publishedYear = yearValue ? Number.parseInt(yearValue, 10) : null;
+
+  if (!title || !author) {
+    return { success: false, message: 'Title and author are required.' };
+  }
+  if (
+    publishedYear !== null &&
+    (!Number.isInteger(publishedYear) ||
+      publishedYear < 0 ||
+      publishedYear > new Date().getFullYear() + 1)
+  ) {
+    return { success: false, message: 'Published year is invalid.' };
+  }
+
+  const [profileResult, countResult] = await Promise.all([
+    supabase.from('profiles').select('role').eq('id', user.id).single(),
+    supabase
+      .from('books')
+      .select('id', { count: 'exact', head: true })
+      .eq('created_by', user.id),
+  ]);
+  if (profileResult.error || countResult.error) {
+    console.error(
+      'Plan limit check failed:',
+      profileResult.error?.code ?? countResult.error?.code,
+    );
+    return { success: false, message: 'Unable to verify the account limit.' };
+  }
+  const hasUnlimitedPlan = ['creator', 'admin'].includes(profileResult.data.role);
+  if (!hasUnlimitedPlan && (countResult.count ?? 0) >= 1) {
+    return { success: false, message: 'limit_reached' };
+  }
+
+  const characters = parseArray(
+    formData.get('charactersJson'),
+    isCharacterInput,
+    50,
+  ).map((character) => ({
+    name: character.name.trim().slice(0, 120),
+    role: character.role.trim().slice(0, 120),
+    description: character.description.trim().slice(0, 2_000),
+  }));
+  const mediaItems = parseArray(
+    formData.get('mediaJson'),
+    isMediaInput,
+    30,
+  ).map((item) => ({
+    type: item.type,
+    title: item.title.trim().slice(0, 200),
+    author: item.author.trim().slice(0, 200),
+    url: item.url.trim().slice(0, 2_000),
+    duration: item.duration.trim().slice(0, 50),
+  }));
+
+  const uploaded: Array<{ bucket: 'covers' | 'lab-materials'; path: string }> = [];
+  let bookId: string | null = null;
+
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    let coverUrl: string | null = null;
+    const coverFile = formData.get('cover');
+    if (coverFile instanceof File && coverFile.size > 0) {
+      const extension = extensionForMime(coverFile.type);
+      if (!extension || !coverFile.type.startsWith('image/')) {
+        return { success: false, message: 'Cover must be a JPG, PNG, or WebP image.' };
+      }
+      if (coverFile.size > MAX_COVER_SIZE) {
+        return { success: false, message: 'Cover image must be 5 MB or smaller.' };
+      }
 
-    if (!user?.id) {
-      return { success: false, message: 'You must be logged in to add a book.' };
+      const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
+      const { error } = await supabase.storage.from('covers').upload(path, coverFile, {
+        contentType: coverFile.type,
+        upsert: false,
+      });
+      if (error) throw error;
+      uploaded.push({ bucket: 'covers', path });
+      coverUrl = supabase.storage.from('covers').getPublicUrl(path).data.publicUrl;
     }
 
-    // Freemium check via RPC
-    const { data: canCreate, error: rpcError } = await supabase.rpc('can_create_book', { user_id: user.id });
-    if (rpcError) throw rpcError;
-    if (!canCreate) {
-      return { success: false, message: 'limit_reached' };
-    }
-
-    const title = formData.get('title') as string;
-    const author = formData.get('author') as string;
-    const published_year = formData.get('published_year') as string;
-
-    // Upload cover to Supabase Storage
-    let cover_url: string | null = null;
-    const coverFile = formData.get('cover') as File;
-    if (coverFile && coverFile.size > 0) {
-      const ext = coverFile.name.split('.').pop() || 'jpg';
-      const filename = `${user.id}/${Date.now()}_cover.${ext}`;
-      
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('covers')
-        .upload(filename, coverFile);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('covers')
-        .getPublicUrl(filename);
-      
-      cover_url = publicUrl;
-    }
-
-    const desc_en = formData.get('description_en') as string || '';
-    const plotSummary = formData.get('plotSummary') as string || null;
-    const isPublic = formData.get('isPublic') === 'on';
-
-    const charactersStr = formData.get('charactersJson') as string;
-    let characters = [];
-    try { if (charactersStr) characters = JSON.parse(charactersStr); } catch(e) {}
-
-    const mediaStr = formData.get('mediaJson') as string;
-    let mediaItems = [];
-    try { if (mediaStr) mediaItems = JSON.parse(mediaStr); } catch(e) {}
-
-    // Upload media files to Supabase Storage
-    for (let i = 0; i < mediaItems.length; i++) {
-        const file = formData.get(`media_file_${i}`) as File;
-        if (file && file.size > 0) {
-            const ext = file.name.split('.').pop() || 'tmp';
-            const filename = `${user.id}/${Date.now()}_media_${i}.${ext}`;
-            
-            const { data: uploadData, error: uploadError } = await supabase.storage
-                .from('lab-materials')
-                .upload(filename, file);
-
-            if (uploadError) throw uploadError;
-
-            const { data: { publicUrl } } = supabase.storage
-                .from('lab-materials')
-                .getPublicUrl(filename);
-            
-            mediaItems[i].url = publicUrl;
+    for (let index = 0; index < mediaItems.length; index += 1) {
+      const file = formData.get(`media_file_${index}`);
+      if (!(file instanceof File) || file.size === 0) {
+        if (!isSafeExternalUrl(mediaItems[index].url)) {
+          throw new Error('Each media item needs a valid URL or uploaded file.');
         }
+        continue;
+      }
+
+      const extension = extensionForMime(file.type);
+      if (!extension || file.size > MAX_MEDIA_SIZE) {
+        throw new Error('Media files must use an allowed format and be 25 MB or smaller.');
+      }
+
+      const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
+      const { error } = await supabase.storage
+        .from('lab-materials')
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (error) throw error;
+      uploaded.push({ bucket: 'lab-materials', path });
+      mediaItems[index].url = supabase.storage
+        .from('lab-materials')
+        .getPublicUrl(path).data.publicUrl;
     }
 
-    // Insert book
     const { data: book, error: bookError } = await supabase
       .from('books')
       .insert({
         title,
         author,
-        published_year: published_year ? parseInt(published_year) : null,
-        cover_url,
-        desc_en,
+        published_year: publishedYear,
+        cover_url: coverUrl,
+        desc_en: description,
         plot_summary: plotSummary,
-        is_public: isPublic,
-        created_by: user.id
+        is_public: formData.get('isPublic') === 'on',
+        created_by: user.id,
       })
-      .select()
+      .select('id')
       .single();
-
     if (bookError) throw bookError;
+    bookId = book.id;
 
-    // Insert characters if any
     if (characters.length > 0) {
-        const { error: charError } = await supabase
-          .from('characters')
-          .insert(characters.map((c: any) => ({
-            name: c.name,
-            role: c.role,
-            description: c.description,
-            book_id: book.id
-          })));
-        if (charError) throw charError;
+      const { error } = await supabase.from('characters').insert(
+        characters.map((character) => ({ ...character, book_id: book.id })),
+      );
+      if (error) throw error;
     }
 
-    // Insert media if any
     if (mediaItems.length > 0) {
-        const { error: mediaError } = await supabase
-          .from('media')
-          .insert(mediaItems.map((m: any) => ({
-            type: m.type,
-            title: m.title,
-            author: m.author,
-            url: m.url,
-            duration: m.duration || null,
-            book_id: book.id
-          })));
-        if (mediaError) throw mediaError;
+      const { error } = await supabase.from('media').insert(
+        mediaItems.map((item) => ({
+          ...item,
+          duration: item.duration || null,
+          book_id: book.id,
+        })),
+      );
+      if (error) throw error;
     }
 
-    return {
-      success: true,
-      message: `Book "${title}" by ${author} has been added successfully!`,
-    };
-  } catch (err) {
-    console.error('addBook error:', err);
-    return { success: false, message: 'Unexpected error occurred.' };
+    revalidatePath('/[locale]', 'layout');
+    return { success: true, message: `Book "${title}" was added successfully.` };
+  } catch (error) {
+    console.error('addBook failed:', error instanceof Error ? error.message : 'unknown');
+    if (bookId) await supabase.from('books').delete().eq('id', bookId);
+    await Promise.all(
+      uploaded.map(({ bucket, path }) => supabase.storage.from(bucket).remove([path])),
+    );
+    return { success: false, message: 'The book could not be saved. Please try again.' };
   }
 }
 
-// ----- DELETE BOOK -----
-
 export async function deleteBook(bookId: string) {
-  try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user?.id) {
-      return { success: false, message: 'Not authenticated' };
-    }
-
-    // RLS handles the check, but we can do a quick select first
-    const { data: book, error: fetchError } = await supabase
-      .from('books')
-      .select('id, created_by')
-      .eq('id', bookId)
-      .single();
-
-    if (fetchError || !book) {
-      return { success: false, message: 'Book not found' };
-    }
-
-    if (book.created_by !== user.id) {
-       return { success: false, message: 'Unauthorized' };
-    }
-
-    const { error: deleteError } = await supabase
-      .from('books')
-      .delete()
-      .eq('id', bookId);
-
-    if (deleteError) throw deleteError;
-
-    return { success: true, message: 'Book deleted successfully.' };
-  } catch (err: any) {
-    console.error('deleteBook error:', err);
-    return { success: false, message: err.message || 'Failed to delete book.' };
+  if (!/^[0-9a-f-]{36}$/i.test(bookId)) {
+    return { success: false, message: 'Book not found' };
   }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, message: 'Not authenticated' };
+
+  const { data: book, error: fetchError } = await supabase
+    .from('books')
+    .select('id, created_by, cover_url, media(url)')
+    .eq('id', bookId)
+    .single();
+
+  if (fetchError || !book) return { success: false, message: 'Book not found' };
+  if (book.created_by !== user.id) {
+    return { success: false, message: 'Unauthorized' };
+  }
+
+  const relatedMedia = (book.media ?? []) as Array<{ url: string }>;
+  const storedObjects = [
+    storageObjectFromPublicUrl(book.cover_url),
+    ...relatedMedia.map((item) => storageObjectFromPublicUrl(item.url)),
+  ].filter(
+    (item): item is { bucket: 'covers' | 'lab-materials'; path: string } =>
+      item !== null,
+  );
+
+  const { error } = await supabase.from('books').delete().eq('id', bookId);
+  if (error) {
+    console.error('deleteBook failed:', error.code);
+    return { success: false, message: 'Failed to delete book.' };
+  }
+
+
+  await Promise.all(
+    storedObjects.map(async ({ bucket, path }) => {
+      const { error: storageError } = await supabase.storage.from(bucket).remove([path]);
+      if (storageError) console.error('Storage cleanup failed:', storageError.message);
+    }),
+  );
+
+  revalidatePath('/[locale]', 'layout');
+  return { success: true, message: 'Book deleted successfully.' };
 }

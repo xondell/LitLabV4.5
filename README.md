@@ -93,7 +93,7 @@ Create `.env.local`:
 ```env
 # Supabase
 NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 
 # Stripe
@@ -111,20 +111,67 @@ Run:
 npm run dev
 ```
 
+Before opening a pull request, run:
+
+```bash
+npm run lint
+npm run typecheck
+npm run build
+```
+
 ## Supabase setup
 
-Apply:
+The repository includes a local Supabase configuration and ordered migrations.
+After authenticating the CLI, link the intended project and apply them:
 
-```text
-supabase/migrations/001_freemium.sql
+```bash
+supabase login
+supabase link --project-ref <your-project-ref>
+supabase db push
 ```
 
-Create Storage buckets:
+The migrations create and secure:
 
 ```text
-covers
-lab-materials
+profiles, books, characters, media, stripe_events
+covers and lab-materials Storage buckets
+RLS policies, explicit Data API grants, indexes and plan enforcement
 ```
+
+Do not apply migrations to production until they have been tested in a Supabase
+preview branch or a separate staging project.
+
+## Vercel deployment
+
+1. Import this GitHub repository into a new Vercel project.
+2. Select Node.js 22 and leave the framework preset as Next.js.
+3. Add every key from `.env.example` to Development, Preview and Production.
+4. Set `NEXT_PUBLIC_SITE_URL` to the canonical URL for each environment.
+5. Connect the Vercel and Supabase integrations if preview database branches are used.
+6. Deploy a Preview first and validate login, upload, catalog and checkout flows.
+
+Configure Supabase Auth URL settings with the production site URL and these
+redirect patterns (plus preview equivalents when needed):
+
+```text
+https://your-domain.example/*/auth/callback
+```
+
+Create a Stripe webhook pointing to:
+
+```text
+https://your-domain.example/api/stripe/webhook
+```
+
+Subscribe it to `checkout.session.completed`,
+`customer.subscription.updated`, and `customer.subscription.deleted`, then store
+the signing secret as `STRIPE_WEBHOOK_SECRET` in Vercel.
+
+## Mobile app
+
+The Expo app lives in `mobile/` and uses Expo SDK 57. Copy
+`mobile/.env.example` to `mobile/.env.local`, set the deployed web API URL, then
+run `npm run mobile:typecheck` from the repository root before building it.
 
 ## Security
 
