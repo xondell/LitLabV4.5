@@ -18,9 +18,11 @@ const ALLOWED_MEDIA_TYPES = new Set([
 type BookRow = Database['public']['Tables']['books']['Row'];
 type CharacterRow = Database['public']['Tables']['characters']['Row'];
 type MediaRow = Database['public']['Tables']['media']['Row'];
+type InteractiveQuestRow = Database['public']['Tables']['interactive_quests']['Row'];
 type BookQueryRow = BookRow & {
   characters: CharacterRow[] | null;
   media: MediaRow[] | null;
+  interactive_quests: InteractiveQuestRow[] | null;
 };
 
 interface BookFilters {
@@ -60,6 +62,19 @@ export interface MediaData {
   duration: string | null;
 }
 
+export interface InteractiveQuestionData {
+  question: Record<string, string>;
+  options: Record<string, string[]>;
+  correctIndex: number;
+  explanation: Record<string, string>;
+}
+
+export interface InteractiveQuestData {
+  title: Record<string, string>;
+  subtitle: Record<string, string>;
+  questions: InteractiveQuestionData[];
+}
+
 export interface PublicBook {
   id: string;
   qrCodeId: string | null;
@@ -73,6 +88,7 @@ export interface PublicBook {
   userName?: string | null;
   characters?: CharacterData[];
   media?: MediaData[];
+  interactiveQuest?: InteractiveQuestData | null;
 }
 
 export interface UserBook {
@@ -114,6 +130,38 @@ const parseArray = <T>(
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
+
+const isLocalizedText = (value: unknown): value is Record<string, string> =>
+  isRecord(value) && Object.values(value).every((item) => typeof item === 'string');
+
+const isLocalizedOptions = (value: unknown): value is Record<string, string[]> =>
+  isRecord(value) && Object.values(value).every(
+    (items) => Array.isArray(items) && items.every((item) => typeof item === 'string'),
+  );
+
+const mapInteractiveQuest = (quest: InteractiveQuestRow | undefined): InteractiveQuestData | null => {
+  if (!quest || !isLocalizedText(quest.title) || !isLocalizedText(quest.subtitle) || !Array.isArray(quest.questions)) {
+    return null;
+  }
+
+  const questions = quest.questions.flatMap((item): InteractiveQuestionData[] => {
+    const correctIndex = isRecord(item) ? item.correct_index : undefined;
+    if (!isRecord(item) || !isLocalizedText(item.question) || !isLocalizedOptions(item.options) ||
+      typeof correctIndex !== 'number' || !Number.isInteger(correctIndex) || !isLocalizedText(item.explanation)) {
+      return [];
+    }
+    return [{
+      question: item.question,
+      options: item.options,
+      correctIndex,
+      explanation: item.explanation,
+    }];
+  });
+
+  return questions.length === quest.questions.length
+    ? { title: quest.title, subtitle: quest.subtitle, questions }
+    : null;
+};
 
 const isCharacterInput = (value: unknown): value is CharacterInput =>
   isRecord(value) &&
@@ -171,32 +219,42 @@ const storageObjectFromPublicUrl = (
   }
 };
 
-const mapBook = (book: BookQueryRow): PublicBook => ({
-  id: book.id,
-  qrCodeId: book.qr_code_id,
-  title: book.title,
-  author: book.author,
-  originalLanguage: book.original_language,
-  publishedYear: book.published_year,
-  coverUrl: book.cover_url,
-  description: book.desc_en,
-  plotSummary: book.plot_summary,
-  characters: (book.characters ?? []).map((character) => ({
-    id: character.id,
-    name: character.name,
-    role: character.role,
-    description: character.description,
-    avatarUrl: character.avatar_url,
-  })),
-  media: (book.media ?? []).map((item) => ({
-    id: item.id,
-    type: item.type,
-    title: item.title,
-    author: item.author,
-    url: item.url,
-    duration: item.duration,
-  })),
-});
+const mapBook = (book: BookQueryRow, locale = 'en'): PublicBook => {
+  const localizedDescription = {
+    en: book.desc_en,
+    ru: book.desc_ru,
+    ro: book.desc_ro,
+    fr: book.desc_fr,
+  }[locale] ?? book.desc_en;
+
+  return {
+    id: book.id,
+    qrCodeId: book.qr_code_id,
+    title: book.title,
+    author: book.author,
+    originalLanguage: book.original_language,
+    publishedYear: book.published_year,
+    coverUrl: book.cover_url,
+    description: localizedDescription,
+    plotSummary: book.plot_summary,
+    characters: (book.characters ?? []).map((character) => ({
+      id: character.id,
+      name: character.name,
+      role: character.role,
+      description: character.description,
+      avatarUrl: character.avatar_url,
+    })),
+    media: (book.media ?? []).map((item) => ({
+      id: item.id,
+      type: item.type,
+      title: item.title,
+      author: item.author,
+      url: item.url,
+      duration: item.duration,
+    })),
+    interactiveQuest: mapInteractiveQuest(book.interactive_quests?.[0]),
+  };
+};
 
 export async function getBooks(
   filters: BookFilters = {},
@@ -216,7 +274,7 @@ export async function getBooks(
 
   let query = supabase
     .from('books')
-    .select('*, characters(*), media(*)', {
+    .select('*, characters(*), media(*), interactive_quests(*)', {
       count: 'exact',
     })
     .eq('is_public', true);
@@ -237,25 +295,25 @@ export async function getBooks(
   const books = (data ?? []) as unknown as BookQueryRow[];
   const total = count ?? 0;
   return {
-    books: books.map(mapBook),
+    books: books.map((book) => mapBook(book)),
     total,
     page,
     totalPages: Math.ceil(total / perPage),
   };
 }
 
-export async function getBookById(id: string): Promise<PublicBook | null> {
+export async function getBookById(id: string, locale = 'en'): Promise<PublicBook | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('books')
-    .select('*, characters(*), media(*)')
+    .select('*, characters(*), media(*), interactive_quests(*)')
     .eq('id', id)
     .single();
 
   if (error || !data) return null;
-  return mapBook(data as unknown as BookQueryRow);
+  return mapBook(data as unknown as BookQueryRow, locale);
 }
 
 export async function getLatestBooks(limit = 4): Promise<PublicBook[]> {
@@ -263,13 +321,13 @@ export async function getLatestBooks(limit = 4): Promise<PublicBook[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('books')
-    .select('*, characters(*), media(*)')
+    .select('*, characters(*), media(*), interactive_quests(*)')
     .eq('is_public', true)
     .order('created_at', { ascending: false })
     .limit(safeLimit);
 
   if (error || !data) return [];
-  return (data as unknown as BookQueryRow[]).map(mapBook);
+  return (data as unknown as BookQueryRow[]).map((book) => mapBook(book));
 }
 
 export async function getUserBooks(): Promise<{

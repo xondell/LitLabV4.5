@@ -4,7 +4,7 @@ import BookDetailClient from './BookDetailClient';
 
 export default async function BookPage({ params }: { params: Promise<{ id: string; locale: string }> }) {
   const { id, locale } = await params;
-  const book = await getBookById(id);
+  const book = await getBookById(id, locale);
 
   if (!book) {
     notFound();

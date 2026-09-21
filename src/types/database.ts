@@ -141,6 +141,37 @@ export interface Database {
           }
         ]
       }
+      interactive_quests: {
+        Row: {
+          book_id: string
+          created_at: string
+          questions: Json
+          subtitle: Json
+          title: Json
+        }
+        Insert: {
+          book_id: string
+          created_at?: string
+          questions: Json
+          subtitle: Json
+          title: Json
+        }
+        Update: {
+          book_id?: string
+          created_at?: string
+          questions?: Json
+          subtitle?: Json
+          title?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "interactive_quests_book_id_fkey"
+            columns: ["book_id"]
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       profiles: {
         Row: {
           created_at: string

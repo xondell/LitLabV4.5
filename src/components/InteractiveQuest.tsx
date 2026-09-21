@@ -9,7 +9,7 @@ type Question = {
   explanation: string;
 };
 
-type HarryPotterQuestProps = {
+type InteractiveQuestProps = {
   title: string;
   subtitle: string;
   questions: Question[];
@@ -18,14 +18,14 @@ type HarryPotterQuestProps = {
   result: (score: number, total: number) => string;
 };
 
-export default function HarryPotterQuest({
+export default function InteractiveQuest({
   title,
   subtitle,
   questions,
   correct,
   tryAgain,
   result,
-}: HarryPotterQuestProps) {
+}: InteractiveQuestProps) {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const completed = Object.keys(answers).length === questions.length;
   const score = questions.reduce(

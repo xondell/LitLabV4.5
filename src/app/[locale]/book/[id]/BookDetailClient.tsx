@@ -3,12 +3,12 @@
 import { useState, useEffect } from 'react';
 import { QRCode } from 'react-qrcode-logo';
 import { PublicBook } from '@/lib/actions';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
 import { Link } from '@/i18n/routing';
 import type { Database } from '@/types/database';
 import Image from 'next/image';
-import HarryPotterQuest from '@/components/HarryPotterQuest';
+import InteractiveQuest from '@/components/InteractiveQuest';
 
 type Profile = Pick<Database['public']['Tables']['profiles']['Row'], 'role'>;
 
@@ -20,6 +20,7 @@ const LANGUAGE_LABELS: Record<string, string> = {
   de: 'Deutsch',
   es: 'Español',
   it: 'Italiano',
+  grc: 'Ancient Greek',
   other: 'Other',
 };
 
@@ -47,6 +48,7 @@ interface BookDetailClientProps {
 
 export default function BookDetailClient({ book, pageUrl }: BookDetailClientProps) {
   const t = useTranslations();
+  const locale = useLocale();
   const [profile, setProfile] = useState<Profile | null>(null);
   const supabase = createClient();
 
@@ -161,8 +163,22 @@ export default function BookDetailClient({ book, pageUrl }: BookDetailClientProp
               </div>
             )}
 
-            {book.qrCodeId === 'harry-potter-philosophers-stone' && (
-              <HarryPotterQuest
+            {book.interactiveQuest ? (
+              <InteractiveQuest
+                title={book.interactiveQuest.title[locale] ?? book.interactiveQuest.title.en}
+                subtitle={book.interactiveQuest.subtitle[locale] ?? book.interactiveQuest.subtitle.en}
+                correct={t('book.interactive.correct')}
+                tryAgain={t('book.interactive.tryAgain')}
+                result={(score, total) => t('book.interactive.result', { score, total })}
+                questions={book.interactiveQuest.questions.map((question) => ({
+                  question: question.question[locale] ?? question.question.en,
+                  options: question.options[locale] ?? question.options.en,
+                  answer: question.correctIndex,
+                  explanation: question.explanation[locale] ?? question.explanation.en,
+                }))}
+              />
+            ) : book.qrCodeId === 'harry-potter-philosophers-stone' ? (
+              <InteractiveQuest
                 title={t('book.interactive.title')}
                 subtitle={t('book.interactive.subtitle')}
                 correct={t('book.interactive.correct')}
@@ -189,7 +205,7 @@ export default function BookDetailClient({ book, pageUrl }: BookDetailClientProp
                   },
                 ]}
               />
-            )}
+            ) : null}
 
             {book.characters && book.characters.length > 0 && (
               <div className="pt-6">
