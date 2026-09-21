@@ -12,6 +12,23 @@ import HarryPotterQuest from '@/components/HarryPotterQuest';
 
 type Profile = Pick<Database['public']['Tables']['profiles']['Row'], 'role'>;
 
+const getYouTubeThumbnail = (url: string) => {
+  try {
+    const parsed = new URL(url);
+    const videoId = parsed.hostname === 'youtu.be'
+      ? parsed.pathname.slice(1)
+      : parsed.hostname.endsWith('youtube.com')
+        ? parsed.searchParams.get('v')
+        : null;
+
+    return videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId)
+      ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+      : null;
+  } catch {
+    return null;
+  }
+};
+
 interface BookDetailClientProps {
   book: PublicBook;
   pageUrl: string;
@@ -219,21 +236,36 @@ export default function BookDetailClient({ book, pageUrl }: BookDetailClientProp
                         <span>📺</span> {t('book.videos')}
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {mediaByType.video.map((m) => (
-                          <div key={m.id} className="bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-md transition-shadow">
-                            <div className="aspect-video bg-gray-100 relative group flex items-center justify-center">
-                               <div className="absolute inset-0 bg-black/5 flex items-center justify-center group-hover:bg-black/10 transition-colors">
-                                 <a href={m.url} target="_blank" rel="noopener noreferrer" className="w-16 h-12 bg-[#ff0000] rounded-xl flex items-center justify-center hover:scale-105 transition-transform shadow-lg">
-                                    <span className="text-white text-xl">▶</span>
-                                 </a>
-                               </div>
-                            </div>
-                            <div className="p-4">
-                              <h4 className="font-black text-sm text-black mb-1 line-clamp-1">{m.title}</h4>
-                              <p className="text-xs text-gray-500">{t('dashboard.studentAuthor')}: {m.author}</p>
-                            </div>
-                          </div>
-                        ))}
+                        {mediaByType.video.map((m) => {
+                          const thumbnailUrl = getYouTubeThumbnail(m.url);
+
+                          return (
+                            <a
+                              key={m.id}
+                              href={m.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group overflow-hidden rounded-xl border border-gray-200 bg-white transition-all hover:-translate-y-0.5 hover:border-black hover:shadow-md"
+                            >
+                              <div className="relative aspect-video bg-gray-100">
+                                {thumbnailUrl ? (
+                                  // User-provided YouTube URLs use the provider's thumbnail service directly.
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={thumbnailUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                                ) : (
+                                  <div className="flex h-full items-center justify-center text-4xl">🎬</div>
+                                )}
+                                <div className="absolute inset-0 flex items-center justify-center bg-black/10 transition-colors group-hover:bg-black/25">
+                                  <span className="flex h-12 w-16 items-center justify-center rounded-xl bg-[#ff0000] text-xl text-white shadow-lg">▶</span>
+                                </div>
+                              </div>
+                              <div className="p-4">
+                                <h4 className="line-clamp-2 text-sm font-black text-black group-hover:underline">{m.title}</h4>
+                                <p className="mt-1 text-xs text-gray-500">{m.author}{m.duration && ` · ${m.duration}`}</p>
+                              </div>
+                            </a>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
