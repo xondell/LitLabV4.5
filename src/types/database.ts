@@ -21,6 +21,7 @@ export interface Database {
           desc_ru: string | null
           id: string
           is_public: boolean
+          original_language: string | null
           plot_summary: string | null
           published_year: number | null
           qr_code_id: string | null
@@ -37,6 +38,7 @@ export interface Database {
           desc_ru?: string | null
           id?: string
           is_public?: boolean
+          original_language?: string | null
           plot_summary?: string | null
           published_year?: number | null
           qr_code_id?: string | null
@@ -53,6 +55,7 @@ export interface Database {
           desc_ru?: string | null
           id?: string
           is_public?: boolean
+          original_language?: string | null
           plot_summary?: string | null
           published_year?: number | null
           qr_code_id?: string | null

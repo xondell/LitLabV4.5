@@ -68,6 +68,7 @@
     "infographics": "Infographics",
     "noMedia": "No media yet",
     "noMediaHint": "Be the first to contribute content!",
+    "originalLanguage": "Original language",
     "interactive": {
       "title": "Hogwarts mini-quest",
       "subtitle": "Answer all three questions to unlock your score.",
@@ -103,6 +104,7 @@
     "isbn": "ISBN",
     "genre": "Genre",
     "publishedYear": "Published Year",
+    "originalLanguage": "Original language",
     "coverImage": "Cover Image",
     "mediaType": "Media Type",
     "mediaLang": "Media Lang",

@@ -68,6 +68,7 @@
     "infographics": "Infographies",
     "noMedia": "Pas encore de média",
     "noMediaHint": "Soyez le premier à contribuer du contenu!",
+    "originalLanguage": "Langue originale",
     "interactive": {
       "title": "Mini-quête de Poudlard",
       "subtitle": "Répondez aux trois questions pour découvrir votre résultat.",
@@ -103,6 +104,7 @@
     "isbn": "ISBN",
     "genre": "Genre",
     "publishedYear": "Année de publication",
+    "originalLanguage": "Langue originale",
     "coverImage": "Image de couverture",
     "mediaType": "Type de média",
     "mediaLang": "Langue du média",

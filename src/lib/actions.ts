@@ -65,6 +65,7 @@ export interface PublicBook {
   qrCodeId: string | null;
   title: string;
   author: string;
+  originalLanguage: string | null;
   publishedYear: number | null;
   coverUrl: string | null;
   description: string | null;
@@ -175,6 +176,7 @@ const mapBook = (book: BookQueryRow): PublicBook => ({
   qrCodeId: book.qr_code_id,
   title: book.title,
   author: book.author,
+  originalLanguage: book.original_language,
   publishedYear: book.published_year,
   coverUrl: book.cover_url,
   description: book.desc_en,
@@ -323,6 +325,7 @@ export async function addBook(formData: FormData) {
   const plotSummary = cleanText(formData.get('plotSummary'), 10_000) || null;
   const yearValue = cleanText(formData.get('published_year'), 4);
   const publishedYear = yearValue ? Number.parseInt(yearValue, 10) : null;
+  const originalLanguage = cleanText(formData.get('original_language'), 10).toLowerCase();
 
   if (!title || !author) {
     return { success: false, message: 'Title and author are required.' };
@@ -334,6 +337,9 @@ export async function addBook(formData: FormData) {
       publishedYear > new Date().getFullYear() + 1)
   ) {
     return { success: false, message: 'Published year is invalid.' };
+  }
+  if (originalLanguage && !/^[a-z]{2,10}$/.test(originalLanguage)) {
+    return { success: false, message: 'Original language is invalid.' };
   }
 
   const [profileResult, countResult] = await Promise.all([
@@ -431,6 +437,7 @@ export async function addBook(formData: FormData) {
       .insert({
         title,
         author,
+        original_language: originalLanguage || null,
         published_year: publishedYear,
         cover_url: coverUrl,
         desc_en: description,

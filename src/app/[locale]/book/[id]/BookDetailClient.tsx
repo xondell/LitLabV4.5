@@ -12,6 +12,17 @@ import HarryPotterQuest from '@/components/HarryPotterQuest';
 
 type Profile = Pick<Database['public']['Tables']['profiles']['Row'], 'role'>;
 
+const LANGUAGE_LABELS: Record<string, string> = {
+  ro: 'Română',
+  en: 'English',
+  ru: 'Русский',
+  fr: 'Français',
+  de: 'Deutsch',
+  es: 'Español',
+  it: 'Italiano',
+  other: 'Other',
+};
+
 const getYouTubeThumbnail = (url: string) => {
   try {
     const parsed = new URL(url);
@@ -117,9 +128,17 @@ export default function BookDetailClient({ book, pageUrl }: BookDetailClientProp
           <div className="lg:col-span-2 space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-semibold text-black/50">
+                <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-black/50">
+                  {book.originalLanguage && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#C1FF00] px-3 py-1 text-xs font-black text-black shadow-[2px_2px_0_0_#000]">
+                      <span aria-hidden="true">🌐</span>
+                      {t('book.originalLanguage')}: {LANGUAGE_LABELS[book.originalLanguage] ?? book.originalLanguage.toUpperCase()}
+                    </span>
+                  )}
+                  <span>
                   {book.publishedYear} {book.userName && `· ${t('dashboard.studentAuthor')}: ${book.userName}`}
-                </p>
+                  </span>
+                </div>
               </div>
             </div>
 

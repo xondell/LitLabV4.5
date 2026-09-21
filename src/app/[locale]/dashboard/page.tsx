@@ -291,6 +291,20 @@ export default function DashboardPage() {
                       <label className="block text-xs font-black uppercase tracking-wider text-gray-500 mb-1.5">{t('dashboard.publishedYear')}</label>
                       <input name="published_year" type="number" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-black outline-none focus:border-black transition-colors" placeholder="e.g. 1967" />
                     </div>
+                    <div>
+                      <label className="block text-xs font-black uppercase tracking-wider text-gray-500 mb-1.5">{t('dashboard.originalLanguage')}</label>
+                      <select name="original_language" defaultValue="" className="w-full px-4 py-3 border border-gray-200 rounded-xl bg-white text-sm font-medium text-black outline-none focus:border-black transition-colors">
+                        <option value="">—</option>
+                        <option value="ro">Română</option>
+                        <option value="en">English</option>
+                        <option value="ru">Русский</option>
+                        <option value="fr">Français</option>
+                        <option value="de">Deutsch</option>
+                        <option value="es">Español</option>
+                        <option value="it">Italiano</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </div>
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-black uppercase tracking-wider text-gray-500 mb-1.5">{t('book.description')} (Short)</label>
                       <textarea name="description_en" rows={2} className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-black outline-none focus:border-black transition-colors resize-none" placeholder="A brief tease about the book..." />
