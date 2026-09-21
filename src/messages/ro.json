@@ -67,7 +67,29 @@
     "boardGames": "Jocuri de masă",
     "infographics": "Infografice",
     "noMedia": "Fără media încă",
-    "noMediaHint": "Fii primul care contribuie cu conținut!"
+    "noMediaHint": "Fii primul care contribuie cu conținut!",
+    "interactive": {
+      "title": "Mini-quest Hogwarts",
+      "subtitle": "Răspunde la toate cele trei întrebări pentru a-ți vedea rezultatul.",
+      "correct": "Corect!",
+      "tryAgain": "Joacă din nou",
+      "result": "Rezultatul tău: {score}/{total}",
+      "q1": "Unde își începe Harry educația magică?",
+      "q1a": "Hogwarts",
+      "q1b": "Durmstrang",
+      "q1c": "Beauxbatons",
+      "q1e": "Hogwarts este școala pe care Harry o urmează în primul an.",
+      "q2": "Cine îi spune lui Harry că este vrăjitor?",
+      "q2a": "Albus Dumbledore",
+      "q2b": "Rubeus Hagrid",
+      "q2c": "Hermione Granger",
+      "q2e": "Hagrid ajunge la Harry în ziua în care împlinește unsprezece ani.",
+      "q3": "Ce se află în centrul misterului din carte?",
+      "q3a": "Harta Ștrengarilor",
+      "q3b": "Un Întoarcetor de Timp",
+      "q3c": "Piatra Filozofală",
+      "q3e": "Piatra este obiectul investigat de Harry și prietenii săi."
+    }
   },
   "dashboard": {
     "title": "Panou de control",

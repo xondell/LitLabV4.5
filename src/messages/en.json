@@ -67,7 +67,29 @@
     "boardGames": "Board Games",
     "infographics": "Infographics",
     "noMedia": "No media yet",
-    "noMediaHint": "Be the first to contribute content!"
+    "noMediaHint": "Be the first to contribute content!",
+    "interactive": {
+      "title": "Hogwarts mini-quest",
+      "subtitle": "Answer all three questions to unlock your score.",
+      "correct": "Correct!",
+      "tryAgain": "Play again",
+      "result": "Your result: {score}/{total}",
+      "q1": "Where does Harry begin his magical education?",
+      "q1a": "Hogwarts",
+      "q1b": "Durmstrang",
+      "q1c": "Beauxbatons",
+      "q1e": "Hogwarts is the school Harry attends in his first year.",
+      "q2": "Who tells Harry that he is a wizard?",
+      "q2a": "Albus Dumbledore",
+      "q2b": "Rubeus Hagrid",
+      "q2c": "Hermione Granger",
+      "q2e": "Hagrid arrives on Harry's eleventh birthday with the news.",
+      "q3": "What is at the centre of the book's mystery?",
+      "q3a": "The Marauder's Map",
+      "q3b": "A Time-Turner",
+      "q3c": "The Philosopher's Stone",
+      "q3e": "The Stone is the object that Harry and his friends investigate."
+    }
   },
   "dashboard": {
     "title": "Dashboard",

@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Link } from '@/i18n/routing';
 import type { Database } from '@/types/database';
 import Image from 'next/image';
+import HarryPotterQuest from '@/components/HarryPotterQuest';
 
 type Profile = Pick<Database['public']['Tables']['profiles']['Row'], 'role'>;
 
@@ -122,6 +123,36 @@ export default function BookDetailClient({ book, pageUrl }: BookDetailClientProp
                 <h2 className="font-black text-sm uppercase tracking-wider text-black/60 mb-3">{t('book.plotSummary')}</h2>
                 <p className="text-base font-medium text-black/80 leading-relaxed whitespace-pre-wrap">{book.plotSummary}</p>
               </div>
+            )}
+
+            {book.qrCodeId === 'harry-potter-philosophers-stone' && (
+              <HarryPotterQuest
+                title={t('book.interactive.title')}
+                subtitle={t('book.interactive.subtitle')}
+                correct={t('book.interactive.correct')}
+                tryAgain={t('book.interactive.tryAgain')}
+                result={(score, total) => t('book.interactive.result', { score, total })}
+                questions={[
+                  {
+                    question: t('book.interactive.q1'),
+                    options: [t('book.interactive.q1a'), t('book.interactive.q1b'), t('book.interactive.q1c')],
+                    answer: 0,
+                    explanation: t('book.interactive.q1e'),
+                  },
+                  {
+                    question: t('book.interactive.q2'),
+                    options: [t('book.interactive.q2a'), t('book.interactive.q2b'), t('book.interactive.q2c')],
+                    answer: 1,
+                    explanation: t('book.interactive.q2e'),
+                  },
+                  {
+                    question: t('book.interactive.q3'),
+                    options: [t('book.interactive.q3a'), t('book.interactive.q3b'), t('book.interactive.q3c')],
+                    answer: 2,
+                    explanation: t('book.interactive.q3e'),
+                  },
+                ]}
+              />
             )}
 
             {book.characters && book.characters.length > 0 && (

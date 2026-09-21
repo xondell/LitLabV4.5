@@ -62,6 +62,7 @@ export interface MediaData {
 
 export interface PublicBook {
   id: string;
+  qrCodeId: string | null;
   title: string;
   author: string;
   publishedYear: number | null;
@@ -171,6 +172,7 @@ const storageObjectFromPublicUrl = (
 
 const mapBook = (book: BookQueryRow): PublicBook => ({
   id: book.id,
+  qrCodeId: book.qr_code_id,
   title: book.title,
   author: book.author,
   publishedYear: book.published_year,

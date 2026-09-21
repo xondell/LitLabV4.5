@@ -67,7 +67,29 @@
     "boardGames": "Jeux de société",
     "infographics": "Infographies",
     "noMedia": "Pas encore de média",
-    "noMediaHint": "Soyez le premier à contribuer du contenu!"
+    "noMediaHint": "Soyez le premier à contribuer du contenu!",
+    "interactive": {
+      "title": "Mini-quête de Poudlard",
+      "subtitle": "Répondez aux trois questions pour découvrir votre résultat.",
+      "correct": "Correct !",
+      "tryAgain": "Rejouer",
+      "result": "Votre résultat : {score}/{total}",
+      "q1": "Où Harry commence-t-il son apprentissage de la magie ?",
+      "q1a": "Poudlard",
+      "q1b": "Durmstrang",
+      "q1c": "Beauxbâtons",
+      "q1e": "Poudlard est l'école que Harry fréquente pendant sa première année.",
+      "q2": "Qui annonce à Harry qu'il est sorcier ?",
+      "q2a": "Albus Dumbledore",
+      "q2b": "Rubeus Hagrid",
+      "q2c": "Hermione Granger",
+      "q2e": "Hagrid arrive chez Harry le jour de son onzième anniversaire.",
+      "q3": "Quel objet est au cœur du mystère du livre ?",
+      "q3a": "La carte du Maraudeur",
+      "q3b": "Un Retourneur de Temps",
+      "q3c": "La pierre philosophale",
+      "q3e": "La Pierre est l'objet que Harry et ses amis cherchent à comprendre."
+    }
   },
   "dashboard": {
     "title": "Tableau de bord",
