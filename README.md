@@ -187,6 +187,28 @@ Review RLS before using production data or payments.
 
 V4.5 is the product-model successor to [**LitLab V3.0**](https://github.com/xondell/litlabV3.0), which remains useful as the earlier multimedia-learning baseline.
 
+## Mobile development commands
+
+Install the mobile dependencies separately from the web application:
+
+```bash
+npm --prefix mobile ci
+cp mobile/.env.example mobile/.env.local
+```
+
+Set the API URL in that file, then run:
+
+```bash
+npm run mobile:typecheck
+npm --prefix mobile start
+```
+
+Use `npm --prefix mobile run android`, `npm --prefix mobile run ios` or `npm --prefix mobile run web` for the corresponding Expo target. A physical device needs a reachable web API URL rather than the development computer's `localhost`.
+
+## Source guide
+
+[Web routes](src/app) · [Shared components](src/components) · [Database migrations](supabase/migrations) · [Mobile app](mobile) · [CI workflow](.github/workflows/ci.yml) · [Environment template](.env.example)
+
 ---
 
 <div align="center">
