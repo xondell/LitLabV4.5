@@ -85,7 +85,7 @@ flowchart TD
 ```bash
 git clone https://github.com/xondell/LitLabV4.5.git
 cd LitLabV4.5
-npm install
+npm ci
 ```
 
 Create `.env.local`:
@@ -216,3 +216,21 @@ Use `npm --prefix mobile run android`, `npm --prefix mobile run ios` or `npm --p
 **LitLab V4.5 — from multimedia reading prototype to subscription-aware platform.**
 
 </div>
+
+## Command reference for this checkout
+
+Node.js requirement from [package.json](package.json): `>=22.0.0`.
+
+Install dependencies with `npm ci` from the repository root. Use [.env.example](.env.example) for the environment required by the setup instructions above. The commands below are declared in the checked-in manifest.
+
+| Command | Runs |
+| --- | --- |
+| `npm run dev` | `next dev` |
+| `npm run build` | `next build` |
+| `npm run start` | `next start` |
+| `npm run lint` | `eslint .` |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run check` | `npm run lint && npm run typecheck && npm run build` |
+| `npm run mobile:typecheck` | `npm --prefix mobile exec tsc -- --noEmit` |
+
+No automated test script is declared in this package; build/lint commands do not replace interaction checks.
